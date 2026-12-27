@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>WiFi Speed Manager</title>
+<style>
+:root{--bg:#071321;--panel:#102238;--cyan:#23c9ef;--green:#2bd69a;--muted:#8ba2b8;--white:#f2f7fb;--red:#ff657a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px Arial,sans-serif;padding:18px 15px 90px}.top{display:flex;justify-content:space-between;align-items:center;margin:8px 0 18px}.brand{font-size:20px;font-weight:800}.sub{color:var(--muted);font-size:12px;margin-top:5px}.pill{background:#153d43;color:var(--green);padding:7px 10px;border-radius:20px;font-size:11px}.card{background:var(--panel);border:1px solid #1b354d;border-radius:17px;padding:16px;margin:12px 0}.label{color:var(--muted);font-size:12px}.big{font-size:30px;font-weight:800;margin:7px 0}.cyan{color:var(--cyan)}.green{color:var(--green)}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats .card{margin:0}.section{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 10px;font-weight:700}.btn{border:0;border-radius:11px;padding:10px 13px;background:#16435b;color:var(--cyan);font-weight:700}.btn.red{background:#482635;color:#ff8da0}.device{background:var(--panel);border:1px solid #1b354d;border-radius:16px;padding:15px;margin:10px 0}.devtop{display:flex;justify-content:space-between;align-items:center}.devname{font-weight:700}.status{font-size:11px;color:var(--green)}.status.paused{color:var(--red)}.rangeRow{display:flex;justify-content:space-between;margin:15px 0 5px;font-size:12px;color:var(--muted)}input[type=range]{width:100%;accent-color:var(--cyan)}.up input{accent-color:var(--green)}.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}.note{font-size:11px;line-height:1.5;color:#9bb0c3}.warning{border-color:#73532a;background:#2c251a;color:#f5d29a}.search{width:100%;background:#0b1b2b;border:1px solid #29435a;border-radius:11px;padding:12px;color:white;margin:8px 0}.bottom{position:fixed;bottom:0;left:0;right:0;background:#0c1c2d;border-top:1px solid #1b354d;display:flex;justify-content:space-around;padding:14px 5px;color:var(--muted);font-size:12px}
+</style></head><body>
+<div class="top"><div><div class="brand">◉ WiFi Speed Manager</div><div class="sub">D-Link DSL-2730U V2 · Local dashboard</div></div><span class="pill">V2 · DEMO MODE</span></div>
+<div class="card"><div class="label">TOTAL INTERNET CAPACITY</div><div class="big">20 <span class="cyan">Mbps</span></div><div class="sub">Fixed allocation planner · 5 devices</div></div>
+<div class="stats"><div class="card"><div class="label">DOWNLOAD PLANNED</div><div class="big cyan" id="downTotal">20.0</div><div class="label">Mbps of 20 Mbps</div></div><div class="card"><div class="label">UPLOAD LIMITS</div><div class="big green" id="upTotal">5.0</div><div class="label">Mbps combined</div></div></div>
+<div class="card warning"><b>Router connection not configured</b><p class="note">This version saves your planned limits on this phone. It does not yet change the router or enforce real Mbps limits. Router control must be verified separately.</p></div>
+<div class="section"><span>Connected devices</span><button class="btn" onclick="addDevice()">＋ Add device</button></div>
+<input class="search" id="search" placeholder="Search devices..." oninput="render()">
+<div id="devices"></div>
+<div class="section"><span>Quick controls</span><button class="btn red" onclick="pauseAll()">Pause all</button></div>
+<div class="card"><div class="label">HOW TO USE</div><p class="note">Edit each device's download and upload values. Use Pause to mark a device as paused in this dashboard. Settings are saved locally on this phone.</p></div>
+<div class="bottom"><span style="color:var(--cyan)">Dashboard</span><span>Devices</span><span>Settings</span></div>
+<script>
+const defaults=Array.from({length:5},(_,i)=>({name:'Device '+(i+1),ip:'Not set',down:4,up:1,paused:false}));
+let devices=JSON.parse(localStorage.getItem('wsm_devices')||'null')||defaults;
+function persist(){localStorage.setItem('wsm_devices',JSON.stringify(devices))}
+function totals(){let d=devices.reduce((s,x)=>s+(x.paused?0:Number(x.down)),0),u=devices.reduce((s,x)=>s+(x.paused?0:Number(x.up)),0);document.getElementById('downTotal').textContent=d.toFixed(1);document.getElementById('upTotal').textContent=u.toFixed(1)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){let q=document.getElementById('search').value.toLowerCase();document.getElementById('devices').innerHTML=devices.map((x,i)=>({x,i})).filter(o=>o.x.name.toLowerCase().includes(q)||o.x.ip.toLowerCase().includes(q)).map(({x,i})=>`
+<div class="device"><div class="devtop"><div><div class="devname">${esc(x.name)}</div><div class="sub">${esc(x.ip||'IP not set')}</div></div><span class="status ${x.paused?'paused':''}">${x.paused?'PAUSED':'READY'}</span></div>
+<div class="rangeRow"><span>↓ Download limit</span><b class="cyan" id="dl${i}">${Number(x.down).toFixed(1)} Mbps</b></div><input type="range" min="0" max="20" step=".5" value="${x.down}" oninput="changeVal(${i},'down',this.value)">
+<div class="rangeRow up"><span>↑ Upload limit</span><b class="green" id="ul${i}">${Number(x.up).toFixed(1)} Mbps</b></div><input type="range" min="0" max="10" step=".5" value="${x.up}" oninput="changeVal(${i},'up',this.value)">
+<div class="actions"><button class="btn" onclick="renameDevice(${i})">Edit name/IP</button><button class="btn ${x.paused?'':'red'}" onclick="togglePause(${i})">${x.paused?'Resume':'Pause'}</button></div></div>`).join('');totals()}
+function changeVal(i,k,v){devices[i][k]=Number(v);persist();let el=document.getElementById((k==='down'?'dl':'ul')+i);if(el)el.textContent=Number(v).toFixed(1)+' Mbps';totals()}
+function renameDevice(i){let n=prompt('Device name:',devices[i].name);if(n===null)return;let ip=prompt('IP address (optional):',devices[i].ip);devices[i].name=n.trim()||('Device '+(i+1));if(ip!==null)devices[i].ip=ip.trim()||'Not set';persist();render()}
+function togglePause(i){devices[i].paused=!devices[i].paused;persist();render()}
+function pauseAll(){let all=devices.every(x=>x.paused);devices.forEach(x=>x.paused=!all);persist();render()}
+function addDevice(){if(devices.length>=5){alert('This version supports 5 devices.');return}devices.push({name:'Device '+(devices.length+1),ip:'Not set',down:0,up:0,paused:false});persist();render()}
+render();
+</script></body></html>
